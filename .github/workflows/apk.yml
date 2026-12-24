@@ -16,13 +16,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: npm init -y && npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
-      - run: |
-          npx cap add android
-          python3 icone.py
-          M=android/app/src/main/AndroidManifest.xml
-          sed -i 's/android:name=".MainActivity"/& android:screenOrientation="sensorLandscape"/' $M
-          sed -i 's#</manifest>#<uses-permission android:name="android.permission.VIBRATE"/></manifest>#' $M
-          cd android && ./gradlew assembleDebug
+      - run: npx cap add android && python3 icone.py && cd android && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: jeu-apk
