@@ -1,4 +1,4 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 body{margin:0;height:100dvh;overflow:hidden;font-family:system-ui,sans-serif;color:#fff;background:radial-gradient(circle at top,#3b2a6d,#0d0b1f 70%)}
@@ -137,3 +137,25 @@ voir();
 <script src="/transition.js"></script>
 
 <link rel="stylesheet" href="/theme.css"><link rel="manifest" href="/manifest.json"><script src="/plein.js"></script>
+
+<style>
+#lg{margin:auto 0;flex:none;width:100%;display:flex;flex-direction:column;gap:1.4dvh}
+#lg .logo{width:13dvh;height:13dvh;border-radius:3dvh;font-size:4dvh;margin:0 auto}
+#lg input,#lg button{height:6.4dvh;min-height:0;padding-top:0;padding-bottom:0;font-size:16px}
+#lg input::placeholder{color:#ffffffaa}
+</style>
+<script id="fix-login">
+let onglet = 'connexion';
+login = function () {
+  if (vue === 'login') return;
+  vue = 'login';
+  const neuf = onglet === 'inscription';
+  const c = (i, texte, type = 'text') => `<input id="${i}" type="${type}" placeholder="${texte}">`;
+  const o = (nom, texte) => B(texte, `onglet='${nom}';vue='';login()`, onglet === nom ? '' : 's');
+  ecran('menu', '<div id="lg"><div class="logo">E@R</div><div class="r">' + o('connexion', 'Connexion') + o('inscription', 'Inscription') + '</div>' +
+    (neuf ? c('nom', 'Nom') + c('prenom', 'Prénom') + c('pays', 'Pays') + c('tel', 'Téléphone', 'tel') : '') +
+    c('email', 'Email', 'email') + c('mdp', 'Mot de passe (6 caractères min)', 'password') +
+    B(neuf ? 'Créer mon compte' : 'Se connecter', `entrer('${onglet}')`) + '</div>');
+};
+if (!token) { vue = ''; login(); }
+</script>
