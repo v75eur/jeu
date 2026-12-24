@@ -9,6 +9,7 @@ async function api(a, d = {}) {
     const r = await fetch('/api/' + a, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...d, token }) });
     const x = await r.json();
     if (r.status === 401) sortir();
+    if (x.erreur && x.erreur.startsWith('Admin bloqué')) { verrou(); return null; }
     if (x.erreur) message(x.erreur);
     return r.ok ? x : null;
   } catch { message('Pas de connexion'); return null; }
@@ -39,3 +40,10 @@ async function page() {
 function mdpNeuf(id) { const mdp = prompt('Nouveau mot de passe'); if (mdp) adm('a_mdp', { id, mdp }); }
 async function adm(a, d) { await api(a, d); page(); }
 page();
+function verrou() {
+  $('zone').innerHTML = tete + '<form class="carte" onsubmit="ouvrir(event)"><h2>🔒 Admin bloqué</h2><input id="code" type="password" placeholder="Mot de passe de déverrouillage"><button>Déverrouiller</button></form>';
+}
+async function ouvrir(e) {
+  e.preventDefault();
+  if (await api('deverrouiller', { code: $('code').value })) { login(); message('Déverrouillé'); }
+}

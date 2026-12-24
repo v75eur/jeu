@@ -10,6 +10,11 @@ const sessions = new Map(), essais = new Map();
 const hasard = n => crypto.randomBytes(n).toString('hex');
 const hache = (m, sel = hasard(16)) => sel + ':' + crypto.scryptSync(m, sel, 64).toString('hex');
 const nom = id => id === -1 ? 'Ordinateur' : id === 0 ? 'Admin' : all('SELECT prenom FROM joueurs WHERE id=?', id)[0]?.prenom || '?';
+const conf = () => { try { return JSON.parse(fs.readFileSync('admin.json')); } catch { return {}; } };
+const verifie = (m, h) => !!h && hache(m, h.split(':')[0]) === h;
+const echecs = () => { try { return JSON.parse(fs.readFileSync('verrou.json')).n; } catch { return 0; } };
+const noter = n => fs.writeFileSync('verrou.json', JSON.stringify({ n }));
+const BLOQUE = 'Admin bloqué : déverrouille sur /admin.html';
 
 function coups(g, i) {
   const p = g.p[i], c = p.toLowerCase(), dame = p !== c, l = [];
@@ -103,15 +108,18 @@ const A = {
     const v = ['nom','prenom','pays','email','tel'].map(c => String(d[c] || '').trim().slice(0, 80));
     v[3] = v[3].toLowerCase();
     if (v.some(x => !x) || String(d.mdp || '').length < 6) throw 'Remplis tout (mot de passe : 6 caractères min)';
-    if (v[3] === process.env.ADMIN_EMAIL.toLowerCase() || all('SELECT 1 FROM joueurs WHERE lower(email)=?', v[3]).length) throw 'Email déjà utilisé';
+    if (v[3] === conf().email || all('SELECT 1 FROM joueurs WHERE lower(email)=?', v[3]).length) throw 'Email déjà utilisé';
     run('INSERT INTO joueurs(nom,prenom,pays,email,tel,mdp) VALUES(?,?,?,?,?,?)', ...v, hache(String(d.mdp)));
     return A.connexion(d);
   },
   connexion(d) {
     const email = String(d.email || '').trim().toLowerCase(), mdp = String(d.mdp || '');
     let id;
-    if (email === process.env.ADMIN_EMAIL.toLowerCase()) {
-      if (mdp === Buffer.from(process.env.ADMIN_B64, 'base64').toString()) id = 0;
+    const c = conf();
+    if (email === c.email) {
+      if (echecs() >= 2) throw BLOQUE;
+      if (verifie(mdp, c.mdp)) { noter(0); id = 0; }
+      else { noter(echecs() + 1); if (echecs() >= 2) throw BLOQUE; }
     } else {
       const j = all('SELECT * FROM joueurs WHERE lower(email)=?', email)[0];
       if (j && !j.bloque && hache(mdp, j.mdp.split(':')[0]) === j.mdp) id = j.id;
@@ -119,6 +127,7 @@ const A = {
     if (id === undefined) throw 'Email ou mot de passe incorrect';
     const token = hasard(24); sessions.set(token, id); return { token };
   },
+  deverrouiller(d) { if (!verifie(String(d.code || ''), conf().deverrou)) throw 'Code incorrect'; noter(0); },
   etat(d, u) {
     let g = E.s[E.cur[u]], partieVue = null;
     if (g) {
@@ -182,7 +191,7 @@ app.post('/api/:a', (q, r) => {
   try {
     if (!Object.hasOwn(A, a) || a === 'libre') throw 'Action inconnue';
     let u;
-    if (a === 'connexion' || a === 'inscription') {
+    if (a === 'connexion' || a === 'inscription' || a === 'deverrouiller') {
       let x = essais.get(q.ip);
       if (!x || Date.now() - x.d > 600000) essais.set(q.ip, x = { n: 0, d: Date.now() });
       if (++x.n > 20) throw 'Trop d’essais, attends 10 minutes';
