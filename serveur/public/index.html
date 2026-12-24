@@ -1,0 +1,66 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font-family:sans-serif;background:#123;color:#fff;display:flex;flex-wrap:wrap;gap:8px;padding:8px}
+#g{width:min(94vh,60vw);height:min(94vh,60vw);display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr)}
+#g div{display:flex;align-items:center;justify-content:center;font-size:min(8vh,5vw)}
+#p{flex:1;min-width:220px;max-height:94vh;overflow:auto}button,input{font-size:16px;padding:9px;margin:3px}
+</style><div id="g"></div><div id="p"></div>
+<script>
+let token = localStorage.token, S, sel = null, vue = '', avant = '', son = true, ac;
+const $ = i => document.getElementById(i), safe = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const btn = (t, f) => `<button onclick="${f}">${t}</button>`;
+async function api(a, d = {}) {
+  const r = await fetch('/api/' + a, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...d, token }) });
+  const x = await r.json();
+  if (r.status === 401) { token = ''; delete localStorage.token; accueil(); }
+  if (x.erreur) alert(x.erreur);
+  return r.ok ? x : null;
+}
+async function act(a, d) { await api(a, d); voir(); }
+function accueil() {
+  if (vue === 'login') return; vue = 'login'; $('g').style.display = 'none';
+  $('p').innerHTML = '<h2>Jeu de dames</h2>' + ['email','mdp'].map(c => `<input id="${c}" placeholder="${c}" type="${c === 'mdp' ? 'password' : 'email'}">`).join('') + btn('Se connecter', "entrer('connexion')") + '<p>Nouveau ?<br>' + ['nom','prenom','pays','tel'].map(c => `<input id="${c}" placeholder="${c}">`).join('') + btn('S’inscrire', "entrer('inscription')") + '<p><small>Tes informations servent à gérer ton compte et les championnats.</small>';
+}
+async function entrer(a) {
+  const d = {}; document.querySelectorAll('input').forEach(i => d[i.id] = i.value);
+  const x = await api(a, d);
+  if (x) { token = localStorage.token = x.token; vue = ''; voir(); }
+}
+function bip(f) { if (!son) return; ac ||= new AudioContext(); const o = ac.createOscillator(); o.frequency.value = f; o.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.12); navigator.vibrate?.(40); }
+async function voir() {
+  if (!token) return accueil();
+  if (vue === 'admin') return;
+  const x = await api('etat'); if (!x) return; S = x;
+  const g = x.g, etat = g ? g.p.join(',') + g.gagnant : '';
+  if (avant && etat && etat !== avant) bip(g.gagnant ? 880 : 440);
+  avant = etat;
+  const outils = (x.admin ? btn('⚙️', 'admin()') : '') + btn(son ? '🔊' : '🔇', 'son=!son;voir()');
+  $('g').style.display = g ? 'grid' : 'none';
+  if (g) {
+    vue = 'jeu'; dessine();
+    $('p').innerHTML = outils + `<h3>${g.gagnant ? (g.gagnant === g.moi ? '🏆 Gagné !' : 'Perdu') : g.adv === null ? 'Code : ' + g.code : g.tour === g.moi ? 'À toi' : 'Adversaire…'}</h3><p>${g.adv ? 'Contre ' + safe(g.adv) : 'En attente…'}<p>${!g.gagnant && g.reste !== null ? '⏱ ' + g.reste + ' s' : ''}<p>` + btn(g.gagnant ? 'Menu' : 'Abandonner', g.gagnant ? "act('quitter')" : "confirm('Abandonner ?')&&act('quitter')");
+  } else {
+    if (vue === 'menu' && document.activeElement.id === 'code') return;
+    const code = $('code')?.value || ''; vue = 'menu';
+    $('p').innerHTML = outils + '<h2>Dames</h2>' + btn('Partie en ligne', "act('hasard')") + btn('Inviter (code)', "act('creer')") + `<p><input id="code" placeholder="code reçu" value="${safe(code)}">` + btn('Rejoindre', "act('rejoindre',{code:$('code').value})") + '<h3>Championnats</h3>' + x.t.map(t => `<p>${safe(t.nom)} (${t.n}) ${t.champion !== null ? '🏆 ' + safe(t.champion) : t.lance ? 'en cours' : t.inscrit ? 'inscrit ✔' : btn('Participer', `act('participer',{id:'${t.id}'})`)}`).join('') + '<h3>Classement</h3>' + x.top.map(j => `<div>${safe(j.prenom)} : ${j.gains}</div>`).join('') + '<p>' + btn('Déconnexion', "token='';delete localStorage.token;vue='';voir()") + (x.admin ? '' : btn('Supprimer mon compte', "confirm('Supprimer ?')&&act('supprimer')"));
+  }
+}
+function dessine() {
+  const g = S.g; $('g').innerHTML = '';
+  for (let k = 0; k < 64; k++) {
+    const i = g.moi === 'n' ? 63 - k : k, d = document.createElement('div'), p = g.p[i];
+    d.style.background = i === sel ? '#6a6' : ((i >> 3) + i % 8) % 2 ? '#a9744f' : '#f0d9b5';
+    if (p) { d.textContent = p === p.toUpperCase() ? '♛' : '●'; d.style.color = p.toLowerCase() === 'b' ? '#fff' : '#000'; }
+    d.onclick = async () => { if (p && p.toLowerCase() === g.moi) { sel = i; dessine(); } else if (sel !== null) { const de = sel; sel = null; await act('jouer', { de, vers: i }); } };
+    $('g').appendChild(d);
+  }
+}
+async function admin() {
+  vue = 'admin'; $('g').style.display = 'none';
+  const x = await api('a_liste'); if (!x) return;
+  $('p').innerHTML = btn('← Retour', "vue='';voir()") + '<h3>Championnats</h3><input id="tn" placeholder="nom">' + btn('Créer', "adm('a_tournoi',{nom:$('tn').value})") + S.t.filter(t => !t.lance).map(t => `<p>${safe(t.nom)} (${t.n}) ` + btn('Lancer', `adm('a_lancer',{id:'${t.id}'})`)).join('') + '<h3>Matchs en cours</h3>' + x.parties.map(g => `<p>${g.code} : ` + btn(safe(g.b) + ' gagne', `adm('a_trancher',{code:'${g.code}',c:'b'})`) + btn(safe(g.n) + ' gagne', `adm('a_trancher',{code:'${g.code}',c:'n'})`)).join('') + `<h3>Joueurs : ${x.joueurs.length}</h3>` + x.joueurs.map(j => `<p>${[j.prenom, j.nom, j.pays, j.email, j.tel].map(safe).join(' | ')} ` + btn(j.bloque ? 'Débloquer' : 'Bloquer', `adm('a_bloquer',{id:${j.id}})`) + btn('Nouveau mdp', `adm('a_mdp',{id:${j.id},mdp:prompt('Nouveau mot de passe')})`)).join('');
+}
+async function adm(a, d) { await api(a, d); const x = await api('etat'); if (x) S = x; admin(); }
+setInterval(() => { if (token) voir(); }, 1500);
+voir();
+</script>
