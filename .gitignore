@@ -3,6 +3,4 @@ node_modules/
 *.sql
 *.db
 etat.json
-*.db
-
-*.apk
+*.log
