@@ -53,3 +53,7 @@ button.case.sel{background:var(--vert);box-shadow:inset 0 0 0 4px #fff}
 @keyframes tourne{to{transform:rotate(360deg)}}
 @keyframes bat{50%{transform:scale(1.12)}}
 @media(prefers-reduced-motion:reduce){.rond b,.carte{animation:none}}
+/* logo */
+.accueil{justify-content:center}
+.logo{display:inline-block;background:#fff;color:#1b1147;border-radius:12px;padding:0 8px;font-size:.8em;font-weight:900}
+.logo i{color:#e8347f}
