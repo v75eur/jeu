@@ -1,20 +1,21 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>E@R Jeux</title>
 <style>
-body{margin:0;min-height:100vh;font-family:system-ui,sans-serif;color:#fff;text-align:center;background:radial-gradient(circle at top,#3b2a6d,#0d0b1f 70%)}
-main{max-width:480px;margin:auto;padding:24px}
-.c{display:block;margin:16px 0;padding:24px;border-radius:24px;background:#ffffff18;color:#fff;text-decoration:none;font-size:24px;font-weight:800;animation:in .5s}
-.c b{display:block;font-size:52px}
-button{font-size:16px;margin:6px 3px 0;padding:10px 14px;border:0;border-radius:12px;background:#ffd76a;font-weight:700}
-@keyframes in{from{opacity:0;transform:translateY(30px)}}
+*{box-sizing:border-box}body{font-family:system-ui,sans-serif;color:#fff;display:flex;flex-direction:column;gap:12px;padding:max(16px,env(safe-area-inset-top)) 16px 16px}
+h1{text-align:center;margin:4px;color:#ffd76a}
+.t{flex:1;min-height:0;max-width:520px;width:100%;margin:auto;display:flex;align-items:center;gap:18px;padding:18px;border-radius:28px;color:#fff;text-decoration:none;box-shadow:0 12px 30px #0007;animation:in .5s both}
+.t>b{font-size:64px}.t h2{margin:0 0 8px}
+.d{background:linear-gradient(135deg,#d08a3e,#6b3a17)}.p{background:linear-gradient(135deg,#3f4b6b,#111625);animation-delay:.1s}.r{background:linear-gradient(135deg,#d6334b,#6d0f22);animation-delay:.2s}
+button{font-size:16px;font-weight:800;border:0;border-radius:999px;padding:10px 16px;margin-right:6px;background:#fff;color:#222}
+#m{text-align:center;min-height:22px;margin:0}
+@keyframes in{from{opacity:0;transform:translateX(60px)}}
 </style>
-<main><h1>E@R Jeux</h1>
-<a class="c" href="/dames.html"><b>♛</b>Dames</a>
-<div class="c"><b>♠</b>Pique<br><button onclick="j('Pique',2)">2 joueurs</button><button onclick="j('Pique',3)">3</button><button onclick="j('Pique',4)">4</button></div>
-<div class="c"><b>♥</b>Belote<br><button onclick="j('Belote',2)">2 joueurs</button><button onclick="j('Belote',3)">3</button><button onclick="j('Belote',4)">4</button></div>
-<p id="m"></p></main>
-<script>
-function j(jeu, n) { document.getElementById('m').textContent = jeu + ' à ' + n + ' joueurs : bientôt disponible'; }
-</script>
-
+<h1>E@R Jeux</h1>
+<a class="t d" href="/dames.html"><b>♛</b><div><h2>Dames</h2>Jouer maintenant ▶</div></a>
+<div class="t p"><b>♠</b><div><h2>Pique</h2><button onclick="j('Pique',2)">2</button><button onclick="j('Pique',3)">3</button><button onclick="j('Pique',4)">4</button></div></div>
+<div class="t r"><b>♥</b><div><h2>Belote</h2><button onclick="j('Belote',2)">2</button><button onclick="j('Belote',3)">3</button><button onclick="j('Belote',4)">4</button></div></div>
+<p id="m">Choisis ton jeu</p>
+<script>function j(x, n) { document.getElementById('m').textContent = x + ' à ' + n + ' joueurs : bientôt disponible'; }</script>
 <script src="/transition.js"></script>
+
+<link rel="stylesheet" href="/theme.css"><link rel="manifest" href="/manifest.json"><script src="/plein.js"></script>
