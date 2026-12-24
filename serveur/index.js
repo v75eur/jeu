@@ -9,7 +9,7 @@ try { E = JSON.parse(fs.readFileSync('etat.json')); } catch {}
 const sessions = new Map(), essais = new Map();
 const hasard = n => crypto.randomBytes(n).toString('hex');
 const hache = (m, sel = hasard(16)) => sel + ':' + crypto.scryptSync(m, sel, 64).toString('hex');
-const nom = id => id === 0 ? 'Admin' : all('SELECT prenom FROM joueurs WHERE id=?', id)[0]?.prenom || '?';
+const nom = id => id === -1 ? 'Ordinateur' : id === 0 ? 'Admin' : all('SELECT prenom FROM joueurs WHERE id=?', id)[0]?.prenom || '?';
 
 function coups(g, i) {
   const p = g.p[i], c = p.toLowerCase(), dame = p !== c, l = [];
@@ -49,7 +49,7 @@ function ronde(t, ids) {
 function finir(g, c) {
   if (g.gagnant) return;
   g.gagnant = c;
-  run('UPDATE joueurs SET gains=gains+1 WHERE id=?', g.j[c]);
+  if (g.j.n !== -1) run('UPDATE joueurs SET gains=gains+1 WHERE id=?', g.j[c]);
   const t = E.t.find(x => x.id === g.tid);
   if (t && t.matchs.every(m => E.s[m].gagnant)) {
     const ids = t.matchs.map(m => E.s[m].j[E.s[m].gagnant]);
@@ -66,7 +66,39 @@ function quitter(u) {
   if (g && E.cur[u] === g.code) delete E.cur[u];
 }
 
+function simuler(g, m) {
+  const p = [...g.p]; p[m.b] = p[m.a]; p[m.a] = '';
+  if (m.pris !== null) p[m.pris] = '';
+  const h = { p, tour: g.tour, seul: null };
+  if (m.pris !== null && coups(h, m.b).some(x => x.pris !== null)) { h.seul = m.b; return h; }
+  if (m.b >> 3 === (g.tour === 'b' ? 0 : 7)) p[m.b] = g.tour.toUpperCase();
+  h.tour = g.tour === 'b' ? 'n' : 'b'; return h;
+}
+function valeur(h, n, a, b) {
+  const l = legaux(h), max = h.tour === 'n';
+  if (!l.length) return max ? -100 - n : 100 + n;
+  if (n <= 0) return h.p.reduce((s, p) => s + ({ n: 1, N: 3, b: -1, B: -3 }[p] || 0), 0);
+  for (const m of l) {
+    const v = valeur(simuler(h, m), n - 1, a, b);
+    if (max) a = Math.max(a, v); else b = Math.min(b, v);
+    if (a >= b) break;
+  }
+  return max ? a : b;
+}
+function ordinateur(g) {
+  const l = legaux(g).sort(() => Math.random() - 0.5);
+  let m = l[0], top = -1e9;
+  if (g.niveau > 1) for (const x of l) {
+    const v = valeur(simuler(g, x), g.niveau === 2 ? 1 : 5, -1e9, 1e9);
+    if (v > top) { top = v; m = x; }
+  }
+  if (m) { E.cur[-1] = g.code; A.jouer({ de: m.a, vers: m.b }, -1); }
+}
 const A = {
+  ordi(d, u) { A.libre(u); partie(u, -1).niveau = [1, 2, 3].includes(d.n) ? d.n : 1; },
+  a_supprimer(d) { A.supprimer({}, d.id); },
+  a_suppt(d) { E.t = E.t.filter(t => t.id !== d.id); },
+  a_annuler(d) { const g = E.s[d.code]; if (g?.tid) throw 'Championnat : désigne un gagnant'; delete E.s[d.code]; },
   inscription(d) {
     const v = ['nom','prenom','pays','email','tel'].map(c => String(d[c] || '').trim().slice(0, 80));
     v[3] = v[3].toLowerCase();
@@ -92,6 +124,7 @@ const A = {
     if (g) {
       if (!g.vus.includes(u)) g.vus.push(u);
       if (!g.fin && g.vus.length === 2) g.fin = Date.now() + 60000;
+      if (g.j.n === -1 && g.tour === 'n' && !g.gagnant && Date.now() > g.fin - 59300) ordinateur(g);
       if (!g.gagnant && g.fin && Date.now() > g.fin) finir(g, g.tour === 'b' ? 'n' : 'b');
       g = E.s[E.cur[u]];
       const moi = g.j.b === u ? 'b' : 'n';
@@ -129,7 +162,7 @@ const A = {
   quitter(d, u) { quitter(u); },
   participer(d, u) { const t = E.t.find(x => x.id === d.id); if (u && t && !t.lance && !t.inscrits.includes(u)) t.inscrits.push(u); },
   supprimer(d, u) { if (!u) return; quitter(u); run('DELETE FROM joueurs WHERE id=?', u); E.t.forEach(t => { if (!t.lance) t.inscrits = t.inscrits.filter(x => x !== u); }); for (const [k, v] of sessions) if (v === u) sessions.delete(k); },
-  a_liste() { return { joueurs: all('SELECT id,nom,prenom,pays,email,tel,bloque,gains FROM joueurs'), parties: Object.values(E.s).filter(g => !g.gagnant && g.j.n !== null).map(g => ({ code: g.code, b: nom(g.j.b), n: nom(g.j.n) })) }; },
+  a_liste() { return { joueurs: all('SELECT id,nom,prenom,pays,email,tel,bloque,gains FROM joueurs'), parties: Object.values(E.s).filter(g => !g.gagnant && g.j.n !== null && g.j.n !== -1).map(g => ({ code: g.code, b: nom(g.j.b), n: nom(g.j.n) })) }; },
   a_bloquer(d) { run('UPDATE joueurs SET bloque=1-bloque WHERE id=?', d.id); for (const [k, v] of sessions) if (v === d.id) sessions.delete(k); },
   a_mdp(d) { if (String(d.mdp || '').length < 6) throw '6 caractères min'; run('UPDATE joueurs SET mdp=? WHERE id=?', hache(String(d.mdp)), d.id); },
   a_tournoi(d) { E.t.push({ id: hasard(4), nom: String(d.nom || 'Championnat').slice(0, 40), inscrits: [], lance: false, champion: null, matchs: [] }); },

@@ -30,7 +30,7 @@ function bip(f) { if (!son) return; ac ||= new AudioContext(); const o = ac.crea
 async function voir() {
   if (!token) return accueil();
   if (vue === 'admin') return;
-  const x = await api('etat'); if (!x) return; S = x;
+  const x = await api('etat'); if (!x || vue === 'admin') return; S = x;
   const g = x.g, etat = g ? g.p.join(',') + g.gagnant : '';
   if (avant && etat && etat !== avant) bip(g.gagnant ? 880 : 440);
   avant = etat;
@@ -42,7 +42,7 @@ async function voir() {
   } else {
     if (vue === 'menu' && document.activeElement.id === 'code') return;
     const code = $('code')?.value || ''; vue = 'menu';
-    $('p').innerHTML = outils + '<h2>Dames</h2>' + btn('Partie en ligne', "act('hasard')") + btn('Inviter (code)', "act('creer')") + `<p><input id="code" placeholder="code reçu" value="${safe(code)}">` + btn('Rejoindre', "act('rejoindre',{code:$('code').value})") + '<h3>Championnats</h3>' + x.t.map(t => `<p>${safe(t.nom)} (${t.n}) ${t.champion !== null ? '🏆 ' + safe(t.champion) : t.lance ? 'en cours' : t.inscrit ? 'inscrit ✔' : btn('Participer', `act('participer',{id:'${t.id}'})`)}`).join('') + '<h3>Classement</h3>' + x.top.map(j => `<div>${safe(j.prenom)} : ${j.gains}</div>`).join('') + '<p>' + btn('Déconnexion', "token='';delete localStorage.token;vue='';voir()") + (x.admin ? '' : btn('Supprimer mon compte', "confirm('Supprimer ?')&&act('supprimer')"));
+    $('p').innerHTML = outils + '<h2>Dames</h2><b>Contre l’ordinateur</b><br>' + ['Facile','Moyen','Difficile'].map((t, i) => btn(t, `act('ordi',{n:${i + 1}})`)).join('') + '<br>' + btn('Partie en ligne', "act('hasard')") + btn('Inviter (code)', "act('creer')") + `<p><input id="code" placeholder="code reçu" value="${safe(code)}">` + btn('Rejoindre', "act('rejoindre',{code:$('code').value})") + '<h3>Championnats</h3>' + x.t.map(t => `<p>${safe(t.nom)} (${t.n}) ${t.champion !== null ? '🏆 ' + safe(t.champion) : t.lance ? 'en cours' : t.inscrit ? 'inscrit ✔' : btn('Participer', `act('participer',{id:'${t.id}'})`)}`).join('') + '<h3>Classement</h3>' + x.top.map(j => `<div>${safe(j.prenom)} : ${j.gains}</div>`).join('') + '<p>' + btn('Déconnexion', "token='';delete localStorage.token;vue='';voir()") + (x.admin ? '' : btn('Supprimer mon compte', "confirm('Supprimer ?')&&act('supprimer')"));
   }
 }
 function dessine() {
@@ -58,9 +58,47 @@ function dessine() {
 async function admin() {
   vue = 'admin'; $('g').style.display = 'none';
   const x = await api('a_liste'); if (!x) return;
-  $('p').innerHTML = btn('← Retour', "vue='';voir()") + '<h3>Championnats</h3><input id="tn" placeholder="nom">' + btn('Créer', "adm('a_tournoi',{nom:$('tn').value})") + S.t.filter(t => !t.lance).map(t => `<p>${safe(t.nom)} (${t.n}) ` + btn('Lancer', `adm('a_lancer',{id:'${t.id}'})`)).join('') + '<h3>Matchs en cours</h3>' + x.parties.map(g => `<p>${g.code} : ` + btn(safe(g.b) + ' gagne', `adm('a_trancher',{code:'${g.code}',c:'b'})`) + btn(safe(g.n) + ' gagne', `adm('a_trancher',{code:'${g.code}',c:'n'})`)).join('') + `<h3>Joueurs : ${x.joueurs.length}</h3>` + x.joueurs.map(j => `<p>${[j.prenom, j.nom, j.pays, j.email, j.tel].map(safe).join(' | ')} ` + btn(j.bloque ? 'Débloquer' : 'Bloquer', `adm('a_bloquer',{id:${j.id}})`) + btn('Nouveau mdp', `adm('a_mdp',{id:${j.id},mdp:prompt('Nouveau mot de passe')})`)).join('');
+  $('p').innerHTML = btn('← Retour', "vue='';voir()") + '<h3>Championnats</h3><input id="tn" placeholder="nom">' + btn('Créer', "adm('a_tournoi',{nom:$('tn').value})") + S.t.map(t => `<p>${safe(t.nom)} (${t.n}) ` + (t.lance ? '' : btn('Lancer', `adm('a_lancer',{id:'${t.id}'})`)) + btn('Supprimer', `adm('a_suppt',{id:'${t.id}'})`)).join('') + '<h3>Matchs en cours</h3>' + x.parties.map(g => `<p>${g.code} : ` + btn(safe(g.b) + ' gagne', `adm('a_trancher',{code:'${g.code}',c:'b'})`) + btn(safe(g.n) + ' gagne', `adm('a_trancher',{code:'${g.code}',c:'n'})`) + btn('Annuler', `adm('a_annuler',{code:'${g.code}'})`)).join('') + `<h3>Joueurs : ${x.joueurs.length}</h3>` + x.joueurs.map(j => `<p>${[j.prenom, j.nom, j.pays, j.email, j.tel].map(safe).join(' | ')} ` + btn(j.bloque ? 'Débloquer' : 'Bloquer', `adm('a_bloquer',{id:${j.id}})`) + btn('Supprimer', `confirm('Supprimer ?')&&adm('a_supprimer',{id:${j.id}})`) + btn('Nouveau mdp', `adm('a_mdp',{id:${j.id},mdp:prompt('Nouveau mot de passe')})`)).join('');
 }
 async function adm(a, d) { await api(a, d); const x = await api('etat'); if (x) S = x; admin(); }
 setInterval(() => { if (token) voir(); }, 1500);
 voir();
+</script>
+
+<style>
+body{background:linear-gradient(135deg,#0f2027,#2c5364);min-height:100vh;box-sizing:border-box}
+#g{border-radius:12px;overflow:hidden;box-shadow:0 8px 30px #0008}
+button{border:0;border-radius:12px;background:#ffd54f;color:#222;font-weight:bold;transition:transform .15s}
+button:active{transform:scale(.92)}input{border:0;border-radius:10px}
+.anim{animation:entree .4s}.pop{animation:pop .4s}
+@keyframes entree{from{opacity:0;transform:translateX(30px)}}
+@keyframes pop{from{transform:scale(.3)}}
+#load{position:fixed;inset:0;background:#0009;display:none;place-items:center;z-index:9}
+#load i{width:50px;height:50px;border-radius:50%;border:6px solid #fff3;border-top-color:#ffd54f;animation:tour .7s linear infinite}
+@keyframes tour{to{transform:rotate(360deg)}}
+</style><div id="load"><i></i></div>
+<script>
+const api0 = api, voir0 = voir, dessine0 = dessine;
+let file = Promise.resolve(), attente = 0, ancien;
+api = async (a, d) => {
+  if (a === 'etat') return api0(a, d);
+  $('load').style.display = 'grid';
+  try { await new Promise(f => setTimeout(f, 250)); return await api0(a, d); }
+  catch { alert('Connexion impossible'); return null; }
+  finally { $('load').style.display = 'none'; }
+};
+voir = () => {
+  if (attente > 1) return file;
+  attente++;
+  return file = file.then(async () => {
+    const v = vue; await voir0();
+    if (v !== vue) { $('p').classList.remove('anim'); void $('p').offsetWidth; $('p').classList.add('anim'); }
+  }).catch(() => {}).finally(() => attente--);
+};
+dessine = () => {
+  dessine0();
+  const g = S.g;
+  [...$('g').children].forEach((c, k) => { const i = g.moi === 'n' ? 63 - k : k; if (ancien && g.p[i] && ancien[i] !== g.p[i]) c.classList.add('pop'); });
+  ancien = [...g.p];
+};
 </script>
