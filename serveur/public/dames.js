@@ -36,7 +36,7 @@ ${neuf ? champ('nom', 'Nom', 'text', 'family-name') + champ('prenom', 'Prénom',
 ${champ('email', 'Email', 'email', 'email')}
 ${champ('mdp', neuf ? 'Mot de passe (6 caractères min)' : 'Mot de passe', 'password', neuf ? 'new-password' : 'current-password')}
 <button>${neuf ? 'Créer mon compte' : 'Se connecter'}</button>
-${neuf ? '<p class="doux">Tes informations servent à gérer ton compte et les championnats.</p>' : ''}
+${neuf ? '<p class="doux">Tes informations servent à gérer ton compte et les championnats.</p><p><b>⚠️ N’oublie pas ton mot de passe : tu le crées une seule fois.</b></p>' : ''}
 </form>`);
 }
 async function entrer(e) {
